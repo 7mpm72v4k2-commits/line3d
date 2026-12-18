@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>작업사진대장 만들기 · 철탑관리</title>
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--ink:#111827;--mut:#6b7280;--line:#d1d5db;--acc:#1d4ed8;--red:#dc2626}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+header{position:sticky;top:0;z-index:5;background:#111827;color:#fff;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top))}
+header a{color:#cbd5e1;text-decoration:none;font-size:14px}
+header h1{font-size:17px;margin:0;flex:1}
+main{max-width:860px;margin:0 auto;padding:12px 12px 120px}
+.box{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.box h2{font-size:15px;margin:0 0 10px}
+label.f{display:block;font-size:13px;color:var(--mut);margin:8px 0 4px}
+input[type=text],input[type=date],select{width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip.ck::before{content:'☐ ';}.chip.ck.on::before{content:'☑ ';}
+.chip .del{margin-left:6px;opacity:.6}
+.chip.add{border-style:dashed;color:var(--acc)}
+.chips.sc{max-height:168px;overflow:auto;padding:2px}
+.lineOut{margin-top:8px;padding:10px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-weight:700;font-size:16px}
+.lineOut:empty{display:none}
+.btn{border:0;border-radius:12px;padding:12px 14px;font-size:15px;font-weight:600;cursor:pointer;background:#e5e7eb;color:var(--ink)}
+.btn.p{background:var(--acc);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>.btn{flex:1}
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pc{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fafafa}
+.pc .im{position:relative;aspect-ratio:74/51;background:#ddd center/cover no-repeat}
+.pc .n{position:absolute;left:6px;top:6px;background:rgba(17,24,39,.8);color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:2px 7px}
+.pc .x{position:absolute;right:6px;top:6px;border:0;background:rgba(220,38,38,.9);color:#fff;border-radius:8px;width:28px;height:28px;font-size:16px}
+.pc .b{padding:6px}
+.pc input{font-size:14px;padding:7px;border-radius:8px}
+.pc .mv{display:flex;gap:4px;margin-top:5px}.pc .mv button{flex:1;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 0;font-size:12px}
+.pc .mv button.on{background:#dbeafe;border-color:#93c5fd}
+.note{font-size:13px;color:var(--mut);line-height:1.5}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:rgba(255,255,255,.97);border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.bar .row{max-width:860px;margin:0 auto}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;max-width:90vw;z-index:9;display:none}
+/* 미리보기: 실제 A4 크기(mm)로 그리고 화면 폭에 맞게 줄임 */
+#prevWrap{overflow:hidden}
+.page{width:210mm;height:297mm;background:#fff;padding:35mm 31mm 0 31mm;box-shadow:0 1px 6px rgba(0,0,0,.25);margin:0 auto 8mm;transform-origin:top left}
+table.sj{border-collapse:collapse;table-layout:fixed;width:148mm;font-family:"바탕",Batang,"Nanum Myeongjo",serif;font-size:10pt}
+table.sj td{border:.12mm solid #000;padding:0;text-align:center;vertical-align:middle;overflow:hidden;white-space:nowrap}
+table.sj{border:.4mm solid #000}
+table.sj td.pic{height:51mm}
+table.sj td.pic img{display:block;width:73mm;height:50mm;margin:auto;object-fit:cover}
+table.sj td.pic.fit img{object-fit:contain}
+table.sj tr.lb td{height:6.8mm}
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff}
+  header,.box,.bar,#toast{display:none!important}
+  main{padding:0;max-width:none}
+  #prevWrap{overflow:visible;height:auto!important}
+  #prev{transform:none!important;width:auto!important}
+  .page{box-shadow:none;margin:0;transform:none!important;page-break-after:always;break-after:page}
+}
+</style>
+</head>
+<body>
+<header><a href="./" id="back">← 3D 기별관리</a><h1>📄 작업사진대장</h1><button type="button" id="bShare" style="border:0;background:#374151;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px">🔗 앱 공유</button></header>
+<main>
+  <section class="box">
+    <h2>1. 작업 정보</h2>
+    <label class="f">전압</label>
+    <div class="chips" id="kvChips"></div>
+    <label class="f">선로명 (T/L은 자동으로 붙어요)</label>
+    <div class="chips sc" id="lineChips"></div>
+    <div class="lineOut" id="lineOut"></div>
+    <input type="hidden" id="fLine">
+    <label class="f" for="fDate">일시</label>
+    <input type="date" id="fDate">
+    <label class="f" for="fJob">작업내용 (여러 개 체크 가능 · 사진마다 '내용' 칸에 들어가요)</label>
+    <div class="chips" id="jobChips"></div>
+    <input type="text" id="fJob" placeholder="체크하거나 직접 적기 (예: 정밀점검)" autocomplete="off" style="margin-top:8px">
+    <datalist id="dlJob"></datalist>
+  </section>
+
+  <section class="box">
+    <h2>2. 사진 <span id="cnt" class="note"></span></h2>
+    <div class="row">
+      <button class="btn p" type="button" id="bCam">📷 촬영</button>
+      <button class="btn p" type="button" id="bGal">🖼 갤러리에서 고르기</button>
+    </div>
+    <input type="file" id="iCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="iGal" accept="image/*" multiple hidden>
+    <p class="note">고른 순서대로 1번부터 들어가요 (한 장에 6장씩). 사진마다 <b>전·중·후</b>를 누르면 내용에 "(작업 전)"처럼 붙고, 내용 칸을 직접 고쳐도 돼요.</p>
+    <div class="ph" id="ph"></div>
+    <label class="note" style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="fFit"> 사진이 잘리지 않게 (기본: 칸에 꽉 채움)</label>
+  </section>
+
+  <section class="box">
+    <h2>3. 미리보기 <span id="pgs" class="note"></span></h2>
+    <div id="prevWrap"><div id="prev"></div></div>
+  </section>
+</main>
+<div class="bar"><div class="row">
+  <button class="btn" type="button" id="bClear">새로</button>
+  <button class="btn" type="button" id="bPdf">🖨 PDF</button>
+  <button class="btn p" type="button" id="bDoc" style="flex:2">📄 한글 파일 받기</button>
+</div></div>
+<div id="toast"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* 작업사진대장 (v21.82) — 선로명·일시·작업내역을 적고 사진을 넣으면 회사 작업사진대장 양식(A4 한 장에 6장, 2×3)으로
+   · 📄 한글 파일: .docx (한글·워드에서 바로 열림, 양식 칸 크기 그대로: 사진 74×51mm, 글자칸 6.8mm, 바탕체)
+   · 🖨 PDF: 인쇄 화면에서 'PDF로 저장'
+   · 쓰던 내용과 사진은 휴대폰에 저장돼서 앱을 껐다 켜도 남아 있음 */
+const $=id=>document.getElementById(id);
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}}, lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const say=(t,long)=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>e.style.display='none',long?6000:2600);};
+const isApp=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+
+/* ---- 선로 목록: 3D 기별관리에 저장된 선로 + 최근 쓴 것 ---- */
+const stripTL=n=>String(n).replace(/\s*T\s*\/\s*L\s*$/i,'').trim();
+function lineNames(){
+  const out=[];
+  try{const c=JSON.parse(lsGet('tower3d-open-cache')||'null');(c&&c.lines||[]).slice().sort((a,b)=>(+b.kv||0)-(+a.kv||0)).forEach(l=>{if(l&&l.name)out.push((l.kv?l.kv+'kV ':'')+stripTL(l.name)+'T/L');});}catch(e){}
+  return out;
+}
+const recent=k=>{try{return JSON.parse(lsGet(k)||'[]')}catch(e){return[]}};
+const pushRecent=(k,v)=>{v=String(v||'').trim();if(!v)return;const a=recent(k).filter(x=>x!==v);a.unshift(v);lsSet(k,JSON.stringify(a.slice(0,12)));};
+const JOBS=['정밀점검','정기순시','애자교체','애자세척','댐퍼 교체','지장수목 벌채','열화상 점검','도장','접지저항 측정','철탑 보수','까치집 제거'];
+const myJobs=()=>recent('sj-myjobs');
+const jobList=()=>[...new Set([...JOBS,...myJobs()])];
+const selJobs=()=>$('fJob').value.split(/\s*,\s*/).map(x=>x.trim()).filter(Boolean);
+/* 전압 → 선로 이름만 고르면 "154kV 서창-산막T/L"로 자동 완성 */
+const KVS=['765','345','154'];
+let KV='154', srvLines=[];
+try{srvLines=JSON.parse(lsGet('sj-srvlines')||'[]');}catch(e){}
+const splitLine=v=>{const m=/^\s*(\d+)\s*kV\s*(.*?)\s*(T\s*\/\s*L)?\s*$/i.exec(v||'');return m?{kv:m[1],name:m[2]}:null;};
+const fullLine=(kv,name)=>kv+'kV '+stripTL(name)+'T/L';
+function lineChoices(kv){   // [이름(T/L 뺀 것)]
+  const all=[];
+  try{const c=JSON.parse(lsGet('tower3d-open-cache')||'null');(c&&c.lines||[]).forEach(l=>{if(l&&l.name&&String(l.kv)===kv)all.push(stripTL(l.name));});}catch(e){}
+  srvLines.forEach(l=>{if(String(l.kv)===kv&&l.name)all.push(stripTL(l.name));});
+  recent('sj-lines').forEach(v=>{const q=splitLine(v);if(q&&q.kv===kv&&q.name)all.push(stripTL(q.name));});
+  return [...new Set(all)].sort((a,b)=>a.localeCompare(b,'ko'));
+}
+async function loadSrvLines(){   // 3D 기별관리 서버의 선로 이름(가볍게 이름·전압만)
+  try{
+    const sb=window.supabase&&(window.APP_CONFIG||{}).SUPABASE_URL&&(window.APP_CONFIG||{}).SUPABASE_KEY&&window.supabase.createClient(String(window.APP_CONFIG.SUPABASE_URL).trim().replace(/\/+$/,''),String(window.APP_CONFIG.SUPABASE_KEY).trim(),{auth:{persistSession:false}});
+    if(!sb)return;const {data,error}=await sb.from('tower3d_lines').select('id,kv:data->>kv,name:data->>name');
+    if(error||!data)return; srvLines=data.filter(r=>r.name).map(r=>({kv:String(r.kv||''),name:r.name}));
+    lsSet('sj-srvlines',JSON.stringify(srvLines)); fillLists(); markChips();
+  }catch(e){}
+}
+function fillLists(){
+  $('kvChips').innerHTML=KVS.map(k=>`<button type="button" class="chip" data-kv="${k}">${k}kV</button>`).join('');
+  const L=lineChoices(KV);
+  $('lineChips').innerHTML=L.map(x=>`<button type="button" class="chip" data-l="${esc(x)}">${esc(x)}</button>`).join('')+'<button type="button" class="chip add" id="lineAdd">+ 선로 추가</button>';
+  const J=[...new Set([...recent('sj-jobs'),...jobList()])];
+  $('dlJob').innerHTML=J.map(x=>`<option value="${esc(x)}">`).join('');
+  const mine=new Set(myJobs());
+  $('jobChips').innerHTML=jobList().map(x=>`<button type="button" class="chip ck" data-j="${esc(x)}">${esc(x)}${mine.has(x)?'<span class="del" data-del="1" aria-label="항목 지우기">×</span>':''}</button>`).join('')+
+    '<button type="button" class="chip add" id="jobAdd">+ 항목 추가</button>';
+}
+function markChips(){
+  const q=splitLine($('fLine').value), S=new Set(selJobs());
+  [...$('kvChips').querySelectorAll('.chip')].forEach(c=>c.classList.toggle('on',c.dataset.kv===KV));
+  [...$('lineChips').querySelectorAll('.chip')].forEach(c=>c.classList.toggle('on',!!q&&q.kv===KV&&stripTL(q.name)===c.dataset.l));
+  $('lineOut').textContent=$('fLine').value?'선로명 : '+$('fLine').value:'';
+  [...$('jobChips').querySelectorAll('.chip.ck')].forEach(c=>c.classList.toggle('on',S.has(c.dataset.j)));
+}
+/* ---- 쓰던 것 저장 (IndexedDB: 사진 포함) ---- */
+let db=null;
+const idb=()=>db?Promise.resolve(db):new Promise((res,rej)=>{const r=indexedDB.open('sajindae',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error);});
+const dbPut=(k,v)=>idb().then(d=>new Promise(r=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r;})).catch(()=>{});
+const dbGet=k=>idb().then(d=>new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);})).catch(()=>null);
+
+let P=[];   // [{id, blob, url, w, h, txt (null=작업내역 그대로), tag ('전'|'중'|'후'|'')}]
+let saveT=0;
+function saveSoon(){clearTimeout(saveT);saveT=setTimeout(()=>dbPut('draft',{line:$('fLine').value,date:$('fDate').value,job:$('fJob').value,fit:$('fFit').checked,
+  photos:P.map(p=>({id:p.id,blob:p.blob,w:p.w,h:p.h,txt:p.txt,tag:p.tag}))}),400);}
+
+/* ---- 사진 넣기: 긴 변 1800px JPEG로 줄여 보관 (휴대폰 사진 방향 그대로) ---- */
+function loadImgFile(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>res({im,u});im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('사진을 열지 못했어요'));};im.src=u;});}
+async function shrink(file){
+  const {im,u}=await loadImgFile(file);
+  const k=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.round(im.naturalWidth*k),h=Math.round(im.naturalHeight*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);URL.revokeObjectURL(u);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));
+  return {blob,w,h};
+}
+async function addFiles(files){
+  files=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));
+  if(!files.length)return;
+  // 갤러리에서 여러 장 고르면 찍은 순서(파일 시간)대로
+  files.sort((a,b)=>(a.lastModified||0)-(b.lastModified||0));
+  say('사진 '+files.length+'장 넣는 중…');
+  let n=0;
+  for(const f of files){try{const s=await shrink(f);P.push({id:Math.random().toString(36).slice(2),...s,url:URL.createObjectURL(s.blob),txt:null,tag:''});n++;}catch(e){}}
+  say(n+'장 넣었어요'+(n<files.length?' ('+(files.length-n)+'장은 열지 못함)':''));
+  render();saveSoon();
+}
+
+/* ---- 화면 ---- */
+const fmtDate=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?`${m[1]}년 ${m[2]}월 ${m[3]}일`:'';};
+const TAGS={'전':'작업 전','중':'작업 중','후':'작업 후'};
+const txtOf=p=>{if(p.txt!=null&&p.txt!=='')return p.txt;const j=$('fJob').value.trim();return p.tag?(j?j+' ('+TAGS[p.tag]+')':TAGS[p.tag]):j;};
+function render(){
+  $('cnt').textContent=P.length?`· ${P.length}장`:'';
+  $('ph').innerHTML=P.map((p,i)=>`<div class="pc" data-i="${i}">
+    <div class="im" style="background-image:url(${p.url})"><span class="n">${i+1}</span><button class="x" type="button" data-a="del" aria-label="${i+1}번 사진 빼기">×</button></div>
+    <div class="b"><input type="text" data-a="txt" value="${esc(p.txt!=null?p.txt:'')}" placeholder="${esc(txtOf({...p,txt:null})||'내용')}" aria-label="${i+1}번 내용">
+    <div class="mv"><button type="button" data-a="up" aria-label="앞으로">◀</button>${['전','중','후'].map(t=>`<button type="button" data-a="tag" data-t="${t}" class="${p.tag===t?'on':''}">${t}</button>`).join('')}<button type="button" data-a="dn" aria-label="뒤로">▶</button></div></div></div>`).join('');
+  markChips();
+  preview();
+}
+function pagesHTML(){
+  const line=$('fLine').value.trim(), date=fmtDate($('fDate').value), fit=$('fFit').checked;
+  const N=Math.max(1,Math.ceil(P.length/6)); let h='';
+  for(let pg=0;pg<N;pg++){
+    h+='<div class="page"><table class="sj"><colgroup><col style="width:14mm"><col style="width:60mm"><col style="width:14mm"><col style="width:60mm"></colgroup>';
+    for(let r=0;r<3;r++){
+      const a=P[pg*6+r*2], b=P[pg*6+r*2+1];
+      const pic=p=>`<td colspan="2" class="pic${fit?' fit':''}">${p?`<img src="${p.url}" alt="">`:''}</td>`;
+      const val=(p,v)=>p?esc(v):'';
+      h+=`<tr>${pic(a)}${pic(b)}</tr>`;
+      h+=`<tr class="lb"><td>선로명</td><td>${val(a,line)}</td><td>선로명</td><td>${val(b,line)}</td></tr>`;
+      h+=`<tr class="lb"><td>일 시</td><td>${val(a,date)}</td><td>일 시</td><td>${val(b,date)}</td></tr>`;
+      h+=`<tr class="lb"><td>내 용</td><td>${a?esc(txtOf(a)):''}</td><td>내 용</td><td>${b?esc(txtOf(b)):''}</td></tr>`;
+    }
+    h+='</table></div>';
+  }
+  return {h,N};
+}
+function preview(){
+  const {h,N}=pagesHTML(); $('prev').innerHTML=h; $('pgs').textContent='· A4 '+N+'장';
+  requestAnimationFrame(fitPrev);
+}
+function fitPrev(){
+  const pg=$('prev').querySelector('.page');if(!pg)return;
+  const W=$('prevWrap').clientWidth, pw=pg.offsetWidth, ph=pg.offsetHeight, k=Math.min(1,W/pw), n=$('prev').children.length;
+  $('prev').style.width=pw+'px'; $('prev').style.transform=`scale(${k})`; $('prev').style.transformOrigin='top left';
+  $('prevWrap').style.height=(n*(ph+pw*8/210)*k)+'px';
+}
+addEventListener('resize',fitPrev);
+
+$('ph').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;const i=+b.closest('.pc').dataset.i,p=P[i];
+  if(b.dataset.a==='del'){if(!confirm((i+1)+'번 사진을 뺄까요?'))return;URL.revokeObjectURL(p.url);P.splice(i,1);}
+  else if(b.dataset.a==='up'&&i>0)[P[i-1],P[i]]=[P[i],P[i-1]];
+  else if(b.dataset.a==='dn'&&i<P.length-1)[P[i+1],P[i]]=[P[i],P[i+1]];
+  else if(b.dataset.a==='tag'){p.tag=p.tag===b.dataset.t?'':b.dataset.t;p.txt=null;}
+  render();saveSoon();
+});
+$('ph').addEventListener('input',e=>{const t=e.target;if(t.dataset.a!=='txt')return;P[+t.closest('.pc').dataset.i].txt=t.value;preview();saveSoon();});
+$('kvChips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;KV=c.dataset.kv;lsSet('sj-kv',KV);
+  const q=splitLine($('fLine').value);if(q&&q.kv!==KV)$('fLine').value='';fillLists();render();saveSoon();});
+$('lineChips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;
+  if(c.id==='lineAdd'){const v=stripTL((prompt(KV+'kV 선로 이름 (T/L은 빼고, 예: 서창-산막)')||'').replace(/^\s*\d+\s*kV\s*/i,'')).trim();if(!v)return;
+    $('fLine').value=fullLine(KV,v);pushRecent('sj-lines',$('fLine').value);fillLists();render();saveSoon();return;}
+  $('fLine').value=fullLine(KV,c.dataset.l);render();saveSoon();});
+$('jobChips').addEventListener('click',e=>{
+  const c=e.target.closest('.chip');if(!c)return;
+  if(c.id==='jobAdd'){const v=(prompt('추가할 작업내용 (예: 스페이서 교체)')||'').replace(/,/g,' ').trim();if(!v)return;
+    const m=myJobs().filter(x=>x!==v);m.push(v);lsSet('sj-myjobs',JSON.stringify(m));fillLists();
+    const S=selJobs();if(!S.includes(v))S.push(v);$('fJob').value=S.join(', ');render();saveSoon();return;}
+  const j=c.dataset.j;
+  if(e.target.dataset.del){if(!confirm("'"+j+"' 항목을 목록에서 지울까요?"))return;lsSet('sj-myjobs',JSON.stringify(myJobs().filter(x=>x!==j)));fillLists();render();return;}
+  // 체크한 순서대로 "정밀점검, 애자교체"처럼 이어 붙임 (목록에 없는 직접 적은 글은 그대로 둠)
+  const S=selJobs(),i=S.indexOf(j);if(i>=0)S.splice(i,1);else S.push(j);
+  $('fJob').value=S.join(', ');render();saveSoon();});
+['fDate','fJob','fFit'].forEach(id=>$(id).addEventListener('input',()=>{render();saveSoon();}));
+$('bCam').onclick=()=>$('iCam').click(); $('bGal').onclick=()=>$('iGal').click();
+$('iCam').onchange=e=>{addFiles(e.target.files);e.target.value='';};
+$('iGal').onchange=e=>{addFiles(e.target.files);e.target.value='';};
+$('bClear').onclick=()=>{if(P.length&&!confirm('사진과 내용을 모두 지우고 새로 만들까요?'))return;P.forEach(p=>URL.revokeObjectURL(p.url));P=[];$('fJob').value='';$('fDate').value=today();render();saveSoon();};
+
+/* ---- 칸에 맞춘 사진 (74:51 비율, 꽉 채움=가운데 기준 자르기 / 잘리지 않게=흰 여백) ---- */
+const CW=73, CH=50;   // mm (칸 74×51mm, 테두리 안쪽 여유 0.5mm)
+async function cellJpeg(p,fit){
+  const W=1460,H=1000, c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=p.url;});
+  const k=fit?Math.min(W/im.naturalWidth,H/im.naturalHeight):Math.max(W/im.naturalWidth,H/im.naturalHeight);
+  const w=im.naturalWidth*k,h=im.naturalHeight*k;x.imageSmoothingQuality='high';x.drawImage(im,(W-w)/2,(H-h)/2,w,h);
+  return new Uint8Array(await (await new Promise(r=>c.toBlob(r,'image/jpeg',.85))).arrayBuffer());
+}
+
+/* ---- .docx 만들기 (압축 없는 ZIP 직접 작성) ---- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;};
+function zipStore(files){   // files: [{name, data:Uint8Array}]
+  const enc=new TextEncoder(), parts=[], cen=[]; let off=0;
+  const dt=new Date(), dosT=(dt.getHours()<<11)|(dt.getMinutes()<<5)|(dt.getSeconds()>>1), dosD=((dt.getFullYear()-1980)<<9)|((dt.getMonth()+1)<<5)|dt.getDate();
+  for(const f of files){
+    const nm=enc.encode(f.name), d=f.data, crc=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dosT,true);h.setUint16(12,dosD,true);
+    h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer),nm,d);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,dosT,true);c.setUint16(14,dosD,true);
+    c.setUint32(16,crc,true);c.setUint32(20,d.length,true);c.setUint32(24,d.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),nm);
+    off+=30+nm.length+d.length;
+  }
+  const cs=cen.reduce((a,b)=>a+b.length,0), e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+const mmT=mm=>Math.round(mm*1440/25.4), mmE=mm=>Math.round(mm*36000);
+const xesc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function buildDocx(){
+  const line=$('fLine').value.trim(), date=fmtDate($('fDate').value), fit=$('fFit').checked;
+  const files=[], rels=[]; let rid=10;
+  const rPr='<w:rPr><w:rFonts w:ascii="Batang" w:hAnsi="Batang" w:eastAsia="바탕" w:cs="Batang"/><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>';
+  const pPr='<w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>';
+  const para=t=>`<w:p>${pPr}${t?`<w:r>${rPr}<w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`:''}</w:p>`;
+  const tc=(w,inner,span)=>`<w:tc><w:tcPr><w:tcW w:w="${mmT(w)}" w:type="dxa"/>${span?'<w:gridSpan w:val="2"/>':''}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
+  const pic=async(p,n)=>{
+    if(!p)return para('');
+    const id='rId'+(rid++), fn='image'+n+'.jpeg';
+    files.push({name:'word/media/'+fn,data:await cellJpeg(p,fit)});
+    rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${fn}"/>`);
+    const cx=mmE(CW),cy=mmE(CH);
+    return `<w:p>${pPr}<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="사진 ${n}"/>`+
+      `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">`+
+      `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="${fn}"/><pic:cNvPicPr/></pic:nvPicPr>`+
+      `<pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>`+
+      `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  };
+  const N=Math.max(1,Math.ceil(P.length/6)); let body='';
+  const bd=(s,sz)=>`<w:${s} w:val="single" w:sz="${sz}" w:space="0" w:color="000000"/>`;
+  for(let pg=0;pg<N;pg++){
+    let t=`<w:tbl><w:tblPr><w:tblW w:w="${mmT(148)}" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/>`+
+      `<w:tblBorders>${bd('top',12)}${bd('left',12)}${bd('bottom',12)}${bd('right',12)}${bd('insideH',4)}${bd('insideV',4)}</w:tblBorders>`+
+      `<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr>`+
+      `<w:tblGrid><w:gridCol w:w="${mmT(14)}"/><w:gridCol w:w="${mmT(60)}"/><w:gridCol w:w="${mmT(14)}"/><w:gridCol w:w="${mmT(60)}"/></w:tblGrid>`;
+    const tr=(hmm,cells)=>`<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${mmT(hmm)}" w:hRule="exact"/></w:trPr>${cells}</w:tr>`;
+    for(let r=0;r<3;r++){
+      const i=pg*6+r*2, a=P[i], b=P[i+1];
+      t+=tr(51,tc(74,await pic(a,i+1),1)+tc(74,await pic(b,i+2),1));
+      t+=tr(6.8,tc(14,para('선로명'))+tc(60,para(a?line:''))+tc(14,para('선로명'))+tc(60,para(b?line:'')));
+      t+=tr(6.8,tc(14,para('일 시'))+tc(60,para(a?date:''))+tc(14,para('일 시'))+tc(60,para(b?date:'')));
+      t+=tr(6.8,tc(14,para('내 용'))+tc(60,para(a?txtOf(a):''))+tc(14,para('내 용'))+tc(60,para(b?txtOf(b):'')));
+    }
+    body+=t+'</w:tbl>';
+    body+=pg<N-1?`<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr><w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:br w:type="page"/></w:r></w:p>`:'';
+  }
+  // 양식 여백: A4, 위 20+머리말 15mm, 아래 15+꼬리말 15mm, 좌우 30mm (한글 원본과 같은 위치)
+  const sect=`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr><w:sectPr><w:pgSz w:w="11906" w:h="16838"/>`+
+    `<w:pgMar w:top="${mmT(35)}" w:right="${mmT(30)}" w:bottom="${mmT(30)}" w:left="${mmT(30)}" w:header="${mmT(20)}" w:footer="${mmT(15)}" w:gutter="0"/></w:sectPr></w:pPr></w:p>`;
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${body}${sect}</w:body></w:document>`;
+  const enc=new TextEncoder();
+  files.unshift(
+    {name:'[Content_Types].xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>')},
+    {name:'_rels/.rels',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')},
+    {name:'word/styles.xml',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Batang" w:hAnsi="Batang" w:eastAsia="바탕" w:cs="Batang"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-US" w:eastAsia="ko-KR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>')},
+    {name:'word/document.xml',data:enc.encode(doc)},
+    {name:'word/_rels/document.xml.rels',data:enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'+rels.join('')+'</Relationships>')});
+  return zipStore(files);
+}
+const folderName=()=>safe(selJobs().join('_')||'기타작업')||'기타작업';
+const safe=s=>String(s).replace(/[\\/:*?"<>|]+/g,'_').replace(/\s+/g,' ').trim();
+function fileName(){const d=($('fDate').value||today()).replace(/-/g,'');return safe(`작업사진대장_${$('fLine').value.trim()||'선로'}_${$('fJob').value.trim()||'작업'}_${d}`)+'.docx';}
+async function deliver(blob,fn){
+  if(!isApp){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('📄 내려받았어요 · '+fn);return;}
+  // 작업사진대장 앱(APK): 휴대폰 Documents/작업사진대장 폴더에 저장 → 카톡·메일 등으로 보낼 수 있게 공유 창
+  const CP=window.Capacitor&&window.Capacitor.Plugins, FS=CP&&CP.Filesystem, SH=CP&&CP.Share;
+  if(FS){
+    try{
+      const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(blob);});
+      // 다운로드 폴더 안에 작업(공정)별 폴더를 만들어 넣음: Download/정밀점검/작업사진대장_….docx
+      const dir=folderName(); let saved='';
+      try{await FS.writeFile({path:'Download/'+dir+'/'+fn,data:b64,directory:'EXTERNAL_STORAGE',recursive:true});saved='내 파일 › 다운로드 › '+dir;}catch(e){}
+      if(!saved)try{await FS.writeFile({path:'작업사진대장/'+dir+'/'+fn,data:b64,directory:'DOCUMENTS',recursive:true});saved='내 파일 › Documents › 작업사진대장 › '+dir;}catch(e){}
+      const w=await FS.writeFile({path:fn,data:b64,directory:'CACHE'});
+      if(SH){try{await SH.share({title:fn,files:[w.uri],dialogTitle:'작업사진대장 보내기'});}catch(e){}}
+      say(saved?'📄 저장했어요 · '+saved:'📄 파일을 만들었어요',true);return;
+    }catch(e){/* 아래 방법으로 */}
+  }
+  // 철탑3D 앱 안에서는 바로 내려받기가 안 돼서: 공유하기 → 안 되면 서버에 잠깐 올려 브라우저로 내려받음
+  try{const f=new File([blob],fn,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn});say('📄 보냈어요');return;}}
+  catch(e){if(e&&e.name==='AbortError')return;}
+  try{
+    const sb=window.supabase&&(window.APP_CONFIG||{}).SUPABASE_URL&&(window.APP_CONFIG||{}).SUPABASE_KEY&&window.supabase.createClient(String(window.APP_CONFIG.SUPABASE_URL).trim().replace(/\/+$/,''),String(window.APP_CONFIG.SUPABASE_KEY).trim(),{auth:{persistSession:true,autoRefreshToken:true,storageKey:'tower3d-auth'}});
+    if(!sb)throw new Error('서버 연결 없음');
+    const path='exports/sajin_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)+'.docx';
+    const up=await sb.storage.from('tower-photos').upload(path,blob,{contentType:blob.type,upsert:true});if(up.error)throw up.error;
+    const {data,error}=await sb.storage.from('tower-photos').createSignedUrl(path,3600,{download:fn});if(error)throw error;
+    say('📄 브라우저에서 내려받아요');location.href=data.signedUrl;
+  }catch(e){say('앱에서는 내려받지 못했어요. 크롬에서 앱 주소 뒤에 report.html 을 열어 주세요. ('+(e.message||e)+')',true);}
+}
+function check(){
+  if(!P.length){say('사진을 먼저 넣어 주세요');return false;}
+  if(!$('fLine').value.trim()){say('전압과 선로명을 골라 주세요');return false;}
+  pushRecent('sj-lines',$('fLine').value);pushRecent('sj-jobs',$('fJob').value);return true;
+}
+$('bDoc').onclick=async()=>{
+  if(!check())return;const b=$('bDoc');b.disabled=true;b.textContent='만드는 중…';
+  try{await deliver(await buildDocx(),fileName());}catch(e){say('파일을 만들지 못했어요: '+(e.message||e),true);}
+  finally{b.disabled=false;b.textContent='📄 한글 파일 받기';}
+};
+$('bPdf').onclick=()=>{
+  if(!check())return;
+  if(isApp){say('앱에서는 인쇄가 안 돼요. 📄 한글 파일을 받거나, 크롬에서 열어 PDF로 저장하세요.',true);return;}
+  const t=document.title;document.title=fileName().replace(/\.docx$/,'');window.print();document.title=t;
+};
+
+/* ---- 앱 공유: 설치 안내 페이지(sajin.html) 주소를 카톡 등으로 ---- */
+$('bShare').onclick=async()=>{
+  const url=location.href.split(/[?#]/)[0], text='📄 작업사진대장 앱 — 선로·작업내용 체크하고 사진 넣으면 작업사진대장 한글 파일이 만들어져요\n'+url;
+  const SH=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Share;
+  try{if(isApp&&SH){await SH.share({title:'작업사진대장 앱',text,dialogTitle:'작업사진대장 앱 공유'});return;}}catch(e){}
+  try{if(navigator.share){await navigator.share({title:'작업사진대장 앱',text});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(text);say('주소를 복사했어요. 카톡에 붙여넣기 하세요');}catch(e){prompt('이 주소를 복사해서 보내세요',url);}
+};
+/* ---- 시작 ---- */
+const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;};
+// v21.85: 휴대폰에 저장된 옛 화면(최대 10분)이 뜨면 서버의 새 버전을 확인해서 바로 새로 엶
+const SJ_VER='21.87';
+(async()=>{try{
+  const t=await (await fetch('report.html?_='+Date.now(),{cache:'no-store'})).text(), m=/SJ_VER='([\d.]+)'/.exec(t);
+  if(m&&m[1]!==SJ_VER&&sessionStorage.getItem('sj-reload')!==m[1]){sessionStorage.setItem('sj-reload',m[1]);
+    const q=new URLSearchParams(location.search);q.set('v',m[1]);location.replace(location.pathname+'?'+q);}
+}catch(e){}})();
+(async()=>{
+  // 작업사진대장 전용 앱(?app=sajin)에서는 3D로 가는 링크를 숨김
+  if(/[?&]app=sajin/.test(location.search))try{sessionStorage.setItem('sj-app','1');}catch(e){}
+  try{if(sessionStorage.getItem('sj-app'))$('back').hidden=true;}catch(e){}
+  fillLists();
+  const q=new URLSearchParams(location.search), d=await dbGet('draft');
+  if(d){$('fLine').value=d.line||'';$('fDate').value=d.date||today();$('fJob').value=d.job||'';$('fFit').checked=!!d.fit;
+    P=(d.photos||[]).filter(p=>p&&p.blob).map(p=>({...p,url:URL.createObjectURL(p.blob)}));}
+  else $('fDate').value=today();
+  if(q.get('line')&&!P.length)$('fLine').value=q.get('line');
+  if(!$('fLine').value)$('fLine').value=recent('sj-lines')[0]||'';
+  {const q=splitLine($('fLine').value);KV=q?q.kv:(lsGet('sj-kv')||'154');if(!KVS.includes(KV))KVS.push(KV);}
+  fillLists();render();loadSrvLines();
+})();
+</script>
+</body>
+</html>
